@@ -1,0 +1,98 @@
+*.dll
+*.so
+*.dylib
+.DS_Store
+*.out
+*.test
+.idea
+.vscode
+.env
+.env.local
+vendor/
+bin/
+dist/
+*.log
+*.pid
+*.seed
+*.pid.lock
+node_modules/
+coverage.html
+
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Output of go build
+/build/
+/bin/
+/dist/
+
+# Dependency directories (vendor, etc.)
+/vendor/
+
+# IDE/editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*.bak
+*.tmp
+*.log
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Environment files
+.env
+.env.*
+
+# Coverage & test output
+*.coverprofile
+*.cov
+*.testresult
+coverage.out
+
+# Database
+postgres-data/
+
+# Docker
+*.pid
+
+# Misc
+*.local
+*.lock
+
+# Node/npm (if any frontend)
+node_modules/
+
+# Python (if any scripts)
+__pycache__/
+*.pyc
+
+# Ignore documentation artifacts
+*.pdf
+*.pptx
+*.docx
+*.zip
+
+# Ignore backup files
+*~
+
+# Ignore generated OpenAPI docs
+api/openapi.generated.*
+
+# Ignore air live reload config
+.air/
+
+# Ignore GoLand/JetBrains
+*.iml
+.idea/
+
+# Ignore test cache
+/tmp/
