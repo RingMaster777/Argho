@@ -5,65 +5,70 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/labstack/echo/v4"
 	"github.com/rashik-mahmud/argho/pkg/errors"
 	"github.com/rashik-mahmud/argho/pkg/logger"
 )
 
 // AuthMiddleware validates JWT tokens
-func AuthMiddleware(secret string, log *logger.Logger) echo.MiddlewareFunc {
-	return func(next echo.HandlerFunc) echo.HandlerFunc {
-		return func(c echo.Context) error {
-			// Skip auth for public routes
-			if isPublicRoute(c.Request().URL.Path, c.Request().Method) {
-				return next(c)
-			}
-
-			// Get token from header
-			authHeader := c.Request().Header.Get("Authorization")
-			if authHeader == "" {
-				log.InfoRequest("missing authorization header", slog.String("path", c.Request().URL.Path))
-				return c.JSON(http.StatusUnauthorized, errors.ErrorResponse{
-					Code:    errors.ErrCodeUnauthorized,
-					Message: "Missing authorization header",
-				})
-			}
-
-			// Extract token
-			parts := strings.Split(authHeader, " ")
-			if len(parts) != 2 || parts[0] != "Bearer" {
-				return c.JSON(http.StatusUnauthorized, errors.ErrorResponse{
-					Code:    errors.ErrCodeUnauthorized,
-					Message: "Invalid authorization header format",
-				})
-			}
-
-			tokenString := parts[1]
-
-			// Parse and validate token
-			token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
-				if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-					return nil, errors.NewUnauthorizedError("Invalid signing method")
-				}
-				return []byte(secret), nil
-			})
-
-			if err != nil || !token.Valid {
-				return c.JSON(http.StatusUnauthorized, errors.ErrorResponse{
-					Code:    errors.ErrCodeUnauthorized,
-					Message: "Invalid or expired token",
-				})
-			}
-
-			// Store claims in context
-			claims := token.Claims.(jwt.MapClaims)
-			c.Set("user_id", claims["user_id"])
-			c.Set("email", claims["email"])
-			c.Set("role", claims["role"])
-
-			return next(c)
+func AuthMiddleware(secret string, log *logger.Logger) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		// Skip auth for public routes
+		if isPublicRoute(c.Request.URL.Path, c.Request.Method) {
+			c.Next()
+			return
 		}
+
+		// Get token from header
+		authHeader := c.GetHeader("Authorization")
+		if authHeader == "" {
+			log.InfoRequest("missing authorization header", slog.String("path", c.Request.URL.Path))
+			c.JSON(http.StatusUnauthorized, errors.ErrorResponse{
+				Code:    errors.ErrCodeUnauthorized,
+				Message: "Missing authorization header",
+			})
+			c.Abort()
+			return
+		}
+
+		// Extract token
+		parts := strings.Split(authHeader, " ")
+		if len(parts) != 2 || parts[0] != "Bearer" {
+			c.JSON(http.StatusUnauthorized, errors.ErrorResponse{
+				Code:    errors.ErrCodeUnauthorized,
+				Message: "Invalid authorization header format",
+			})
+			c.Abort()
+			return
+		}
+
+		tokenString := parts[1]
+
+		// Parse and validate token
+		token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
+			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+				return nil, errors.NewUnauthorizedError("Invalid signing method")
+			}
+			return []byte(secret), nil
+		})
+
+		if err != nil || !token.Valid {
+			c.JSON(http.StatusUnauthorized, errors.ErrorResponse{
+				Code:    errors.ErrCodeUnauthorized,
+				Message: "Invalid or expired token",
+			})
+			c.Abort()
+			return
+		}
+
+		// Store claims in context
+		claims := token.Claims.(jwt.MapClaims)
+		c.Set("user_id", claims["user_id"])
+		c.Set("email", claims["email"])
+		c.Set("role", claims["role"])
+
+		c.Next()
 	}
 }
 

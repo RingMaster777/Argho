@@ -1,11 +1,10 @@
 package handler
 
 import (
-	"encoding/json"
 	"net/http"
 
+	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"github.com/labstack/echo/v4"
 	"github.com/rashik-mahmud/argho/internal/domain"
 	"github.com/rashik-mahmud/argho/internal/usecase"
 	apperrors "github.com/rashik-mahmud/argho/pkg/errors"
@@ -35,32 +34,35 @@ func NewWarehouseHandler(uc *usecase.WarehouseUsecase, v *validator.Validate) *W
 // @Success 201 {object} domain.WarehouseResponse
 // @Failure 400 {object} apperrors.ErrorResponse
 // @Router /api/v1/warehouses [post]
-func (h *WarehouseHandler) CreateWarehouse(c echo.Context) error {
+func (h *WarehouseHandler) CreateWarehouse(c *gin.Context) {
 	var req domain.CreateWarehouseRequest
-	if err := json.NewDecoder(c.Request().Body).Decode(&req); err != nil {
-		return c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
+	if err := c.BindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
 			Code:    apperrors.ErrCodeInvalidInput,
 			Message: "Invalid request body",
 			Details: err.Error(),
 		})
+		return
 	}
 
 	// Validate request
 	if err := h.validator.Struct(req); err != nil {
-		return c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
+		c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
 			Code:    apperrors.ErrCodeValidation,
 			Message: "Validation failed",
 			Details: err.Error(),
 		})
+		return
 	}
 
-	warehouse, err := h.usecase.CreateWarehouse(c.Request().Context(), req)
+	warehouse, err := h.usecase.CreateWarehouse(c.Request.Context(), req)
 	if err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
-	return c.JSON(http.StatusCreated, warehouse)
+	c.JSON(http.StatusCreated, warehouse)
 }
 
 // GetWarehouse retrieves a warehouse by ID
@@ -72,16 +74,17 @@ func (h *WarehouseHandler) CreateWarehouse(c echo.Context) error {
 // @Success 200 {object} domain.WarehouseResponse
 // @Failure 404 {object} apperrors.ErrorResponse
 // @Router /api/v1/warehouses/{id} [get]
-func (h *WarehouseHandler) GetWarehouse(c echo.Context) error {
+func (h *WarehouseHandler) GetWarehouse(c *gin.Context) {
 	warehouseID := c.Param("id")
 
-	warehouse, err := h.usecase.GetWarehouse(c.Request().Context(), warehouseID)
+	warehouse, err := h.usecase.GetWarehouse(c.Request.Context(), warehouseID)
 	if err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
-	return c.JSON(http.StatusOK, warehouse)
+	c.JSON(http.StatusOK, warehouse)
 }
 
 // GetAllWarehouses retrieves all warehouses
@@ -91,14 +94,15 @@ func (h *WarehouseHandler) GetWarehouse(c echo.Context) error {
 // @Produce json
 // @Success 200 {object} map[string]interface{}
 // @Router /api/v1/warehouses [get]
-func (h *WarehouseHandler) GetAllWarehouses(c echo.Context) error {
-	warehouses, err := h.usecase.GetAllWarehouses(c.Request().Context())
+func (h *WarehouseHandler) GetAllWarehouses(c *gin.Context) {
+	warehouses, err := h.usecase.GetAllWarehouses(c.Request.Context())
 	if err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
-	return c.JSON(http.StatusOK, map[string]interface{}{
+	c.JSON(http.StatusOK, map[string]interface{}{
 		"data": warehouses,
 	})
 }
@@ -114,25 +118,27 @@ func (h *WarehouseHandler) GetAllWarehouses(c echo.Context) error {
 // @Success 200 {object} domain.WarehouseResponse
 // @Failure 404 {object} apperrors.ErrorResponse
 // @Router /api/v1/warehouses/{id} [put]
-func (h *WarehouseHandler) UpdateWarehouse(c echo.Context) error {
+func (h *WarehouseHandler) UpdateWarehouse(c *gin.Context) {
 	warehouseID := c.Param("id")
 
 	var req domain.UpdateWarehouseRequest
-	if err := json.NewDecoder(c.Request().Body).Decode(&req); err != nil {
-		return c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
+	if err := c.BindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
 			Code:    apperrors.ErrCodeInvalidInput,
 			Message: "Invalid request body",
 			Details: err.Error(),
 		})
+		return
 	}
 
-	warehouse, err := h.usecase.UpdateWarehouse(c.Request().Context(), warehouseID, req)
+	warehouse, err := h.usecase.UpdateWarehouse(c.Request.Context(), warehouseID, req)
 	if err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
-	return c.JSON(http.StatusOK, warehouse)
+	c.JSON(http.StatusOK, warehouse)
 }
 
 // DeleteWarehouse deletes a warehouse
@@ -143,13 +149,14 @@ func (h *WarehouseHandler) UpdateWarehouse(c echo.Context) error {
 // @Success 204
 // @Failure 404 {object} apperrors.ErrorResponse
 // @Router /api/v1/warehouses/{id} [delete]
-func (h *WarehouseHandler) DeleteWarehouse(c echo.Context) error {
+func (h *WarehouseHandler) DeleteWarehouse(c *gin.Context) {
 	warehouseID := c.Param("id")
 
-	if err := h.usecase.DeleteWarehouse(c.Request().Context(), warehouseID); err != nil {
+	if err := h.usecase.DeleteWarehouse(c.Request.Context(), warehouseID); err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
-	return c.NoContent(http.StatusNoContent)
+	c.Status(http.StatusNoContent)
 }

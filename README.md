@@ -19,7 +19,7 @@
 
 ## Overview
 
-**Argho** is a production-ready, cloud-native inventory management system built with Go, Echo, and PostgreSQL. Designed as a backend for Flutter mobile applications, it provides comprehensive inventory tracking with warehouse management, product catalog, and stock movement auditing.
+**Argho** is a production-ready, cloud-native inventory management system built with Go, Gin, and PostgreSQL. Designed as a backend for Flutter mobile applications, it provides comprehensive inventory tracking with warehouse management, product catalog, and stock movement auditing.
 
 ### Key Features
 
@@ -692,7 +692,7 @@ Similar interfaces exist for Warehouse and StockMovement.
 #### ProductHandler Pattern
 
 ```go
-func (h *ProductHandler) CreateProduct(c echo.Context) error {
+func (h *ProductHandler) CreateProduct(c *gin.Context) {
     // 1. Parse JSON
     var req domain.CreateProductRequest
     if err := json.NewDecoder(c.Request().Body).Decode(&req); err != nil {
@@ -954,7 +954,7 @@ func (u *SupplierUsecase) CreateSupplier(ctx context.Context, req domain.CreateS
 4. **Create Handler** (`internal/handler/supplier_handler.go`)
 
 ```go
-func (h *SupplierHandler) CreateSupplier(c echo.Context) error {
+func (h *SupplierHandler) CreateSupplier(c *gin.Context) {
     var req domain.CreateSupplierRequest
     // Parse, validate, call usecase, return response
 }
@@ -1027,7 +1027,7 @@ curl -X POST http://localhost:8080/api/v1/warehouses \
 | Component      | Technology  | Version | Purpose                   |
 | -------------- | ----------- | ------- | ------------------------- |
 | Language       | Go          | 1.23+   | Backend language          |
-| Web Framework  | Echo        | v4.11   | HTTP routing & middleware |
+| Web Framework  | Gin         | v1.9.1  | HTTP routing & middleware |
 | Database       | PostgreSQL  | 13+     | Data persistence          |
 | ORM            | GORM        | v1.25   | Database abstraction      |
 | Authentication | JWT         | v5.2    | Token-based auth          |

@@ -1,12 +1,11 @@
 package handler
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
 
+	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"github.com/labstack/echo/v4"
 	"github.com/rashik-mahmud/argho/internal/domain"
 	"github.com/rashik-mahmud/argho/internal/usecase"
 	apperrors "github.com/rashik-mahmud/argho/pkg/errors"
@@ -37,33 +36,36 @@ func NewStockMovementHandler(uc *usecase.StockMovementUsecase, v *validator.Vali
 // @Success 201 {object} domain.StockMovementResponse
 // @Failure 400 {object} apperrors.ErrorResponse
 // @Router /api/v1/stock-movements [post]
-func (h *StockMovementHandler) CreateStockMovement(c echo.Context) error {
+func (h *StockMovementHandler) CreateStockMovement(c *gin.Context) {
 	var req domain.CreateStockMovementRequest
-	if err := json.NewDecoder(c.Request().Body).Decode(&req); err != nil {
-		return c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
+	if err := c.BindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
 			Code:    apperrors.ErrCodeInvalidInput,
 			Message: "Invalid request body",
 			Details: err.Error(),
 		})
+		return
 	}
 
 	// Validate request
 	if err := h.validator.Struct(req); err != nil {
-		return c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
+		c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
 			Code:    apperrors.ErrCodeValidation,
 			Message: "Validation failed",
 			Details: err.Error(),
 		})
+		return
 	}
 
-	userID := c.Get("user_id").(string)
-	movement, err := h.usecase.CreateStockMovement(c.Request().Context(), req, userID)
+	userID := c.GetString("user_id")
+	movement, err := h.usecase.CreateStockMovement(c.Request.Context(), req, userID)
 	if err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
-	return c.JSON(http.StatusCreated, movement)
+	c.JSON(http.StatusCreated, movement)
 }
 
 // GetStockMovement retrieves a stock movement by ID
@@ -75,16 +77,17 @@ func (h *StockMovementHandler) CreateStockMovement(c echo.Context) error {
 // @Success 200 {object} domain.StockMovementResponse
 // @Failure 404 {object} apperrors.ErrorResponse
 // @Router /api/v1/stock-movements/{id} [get]
-func (h *StockMovementHandler) GetStockMovement(c echo.Context) error {
+func (h *StockMovementHandler) GetStockMovement(c *gin.Context) {
 	movementID := c.Param("id")
 
-	movement, err := h.usecase.GetStockMovement(c.Request().Context(), movementID)
+	movement, err := h.usecase.GetStockMovement(c.Request.Context(), movementID)
 	if err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
-	return c.JSON(http.StatusOK, movement)
+	c.JSON(http.StatusOK, movement)
 }
 
 // GetStockMovementsByProduct retrieves stock movements for a product
@@ -97,33 +100,34 @@ func (h *StockMovementHandler) GetStockMovement(c echo.Context) error {
 // @Param page_size query int false "Page size" default(10)
 // @Success 200 {object} map[string]interface{}
 // @Router /api/v1/products/{product_id}/movements [get]
-func (h *StockMovementHandler) GetStockMovementsByProduct(c echo.Context) error {
+func (h *StockMovementHandler) GetStockMovementsByProduct(c *gin.Context) {
 	productID := c.Param("product_id")
 
 	page := 1
 	pageSize := 10
 
-	if p := c.QueryParam("page"); p != "" {
+	if p := c.Query("page"); p != "" {
 		if parsed, err := strconv.Atoi(p); err == nil && parsed > 0 {
 			page = parsed
 		}
 	}
 
-	if ps := c.QueryParam("page_size"); ps != "" {
+	if ps := c.Query("page_size"); ps != "" {
 		if parsed, err := strconv.Atoi(ps); err == nil && parsed > 0 {
 			pageSize = parsed
 		}
 	}
 
 	offset := (page - 1) * pageSize
-	movements, total, err := h.usecase.GetStockMovementsByProduct(c.Request().Context(), productID, pageSize, offset)
+	movements, total, err := h.usecase.GetStockMovementsByProduct(c.Request.Context(), productID, pageSize, offset)
 	if err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
 	pag := pagination.NewPagination(page, pageSize, total)
-	return c.JSON(http.StatusOK, map[string]interface{}{
+	c.JSON(http.StatusOK, map[string]interface{}{
 		"data":       movements,
 		"pagination": pag,
 	})
@@ -138,31 +142,32 @@ func (h *StockMovementHandler) GetStockMovementsByProduct(c echo.Context) error 
 // @Param page_size query int false "Page size" default(10)
 // @Success 200 {object} map[string]interface{}
 // @Router /api/v1/stock-movements [get]
-func (h *StockMovementHandler) GetAllStockMovements(c echo.Context) error {
+func (h *StockMovementHandler) GetAllStockMovements(c *gin.Context) {
 	page := 1
 	pageSize := 10
 
-	if p := c.QueryParam("page"); p != "" {
+	if p := c.Query("page"); p != "" {
 		if parsed, err := strconv.Atoi(p); err == nil && parsed > 0 {
 			page = parsed
 		}
 	}
 
-	if ps := c.QueryParam("page_size"); ps != "" {
+	if ps := c.Query("page_size"); ps != "" {
 		if parsed, err := strconv.Atoi(ps); err == nil && parsed > 0 {
 			pageSize = parsed
 		}
 	}
 
 	offset := (page - 1) * pageSize
-	movements, total, err := h.usecase.GetAllStockMovements(c.Request().Context(), pageSize, offset)
+	movements, total, err := h.usecase.GetAllStockMovements(c.Request.Context(), pageSize, offset)
 	if err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
 	pag := pagination.NewPagination(page, pageSize, total)
-	return c.JSON(http.StatusOK, map[string]interface{}{
+	c.JSON(http.StatusOK, map[string]interface{}{
 		"data":       movements,
 		"pagination": pag,
 	})

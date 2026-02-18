@@ -3,49 +3,43 @@ package middleware
 import (
 	"log/slog"
 
-	"github.com/labstack/echo/v4"
+	"github.com/gin-gonic/gin"
 	"github.com/rashik-mahmud/argho/pkg/logger"
 )
 
 // LoggingMiddleware logs all HTTP requests
-func LoggingMiddleware(log *logger.Logger) echo.MiddlewareFunc {
-	return func(next echo.HandlerFunc) echo.HandlerFunc {
-		return func(c echo.Context) error {
-			log.InfoRequest(
-				"HTTP request",
-				slog.String("method", c.Request().Method),
-				slog.String("path", c.Request().URL.Path),
-				slog.String("remote_addr", c.RealIP()),
-			)
+func LoggingMiddleware(log *logger.Logger) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		log.InfoRequest(
+			"HTTP request",
+			slog.String("method", c.Request.Method),
+			slog.String("path", c.Request.URL.Path),
+			slog.String("remote_addr", c.ClientIP()),
+		)
 
-			err := next(c)
+		c.Next()
 
-			log.InfoRequest(
-				"HTTP response",
-				slog.String("method", c.Request().Method),
-				slog.String("path", c.Request().URL.Path),
-				slog.Int("status", c.Response().Status),
-			)
-
-			return err
-		}
+		log.InfoRequest(
+			"HTTP response",
+			slog.String("method", c.Request.Method),
+			slog.String("path", c.Request.URL.Path),
+			slog.Int("status", c.Writer.Status()),
+		)
 	}
 }
 
 // RecoveryMiddleware recovers from panics
-func RecoveryMiddleware(log *logger.Logger) echo.MiddlewareFunc {
-	return func(next echo.HandlerFunc) echo.HandlerFunc {
-		return func(c echo.Context) error {
-			defer func() {
-				if r := recover(); r != nil {
-					log.ErrorRequest("panic recovered", nil, slog.Any("panic", r))
-					c.JSON(500, map[string]string{
-						"code":    "INTERNAL_ERROR",
-						"message": "Internal server error",
-					})
-				}
-			}()
-			return next(c)
-		}
+func RecoveryMiddleware(log *logger.Logger) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		defer func() {
+			if r := recover(); r != nil {
+				log.ErrorRequest("panic recovered", nil, slog.Any("panic", r))
+				c.JSON(500, map[string]string{
+					"code":    "INTERNAL_ERROR",
+					"message": "Internal server error",
+				})
+			}
+		}()
+		c.Next()
 	}
 }

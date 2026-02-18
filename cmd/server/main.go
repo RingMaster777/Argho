@@ -8,8 +8,8 @@ import (
 	"os/signal"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"github.com/labstack/echo/v4"
 	"github.com/rashik-mahmud/argho/internal/config"
 	"github.com/rashik-mahmud/argho/internal/domain"
 	"github.com/rashik-mahmud/argho/internal/handler"
@@ -41,14 +41,15 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Initialize Echo
-	e := echo.New()
+	// Initialize Gin router
+	gin.SetMode(gin.ReleaseMode)
+	r := gin.New()
 
-	// Middleware
-	e.Use(middleware.CORSMiddleware())
-	e.Use(middleware.LoggingMiddleware(log))
-	e.Use(middleware.RecoveryMiddleware(log))
-	e.Use(middleware.AuthMiddleware(cfg.JWT.Secret, log))
+	// Apply middleware
+	r.Use(middleware.CORSMiddleware())
+	r.Use(middleware.LoggingMiddleware(log))
+	r.Use(middleware.RecoveryMiddleware(log))
+	r.Use(middleware.AuthMiddleware(cfg.JWT.Secret, log))
 
 	// Initialize repositories
 	productRepo := repository.NewProductRepository(db)
@@ -71,13 +72,19 @@ func main() {
 	healthHandler := handler.NewHealthHandler()
 
 	// Register routes
-	registerRoutes(e, productHandler, warehouseHandler, stockMovementHandler, userHandler, healthHandler)
+	registerRoutes(r, productHandler, warehouseHandler, stockMovementHandler, userHandler, healthHandler)
+
+	// Setup HTTP server
+	addr := fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)
+	server := &http.Server{
+		Addr:    addr,
+		Handler: r,
+	}
 
 	// Start server
 	go func() {
-		addr := cfg.Server.Host + ":" + fmt.Sprintf("%d", cfg.Server.Port)
 		log.InfoRequest("Starting server")
-		if err := e.Start(addr); err != nil && err != http.ErrServerClosed {
+		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.ErrorRequest("Server error", err)
 		}
 	}()
@@ -91,13 +98,13 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	if err := e.Shutdown(ctx); err != nil {
+	if err := server.Shutdown(ctx); err != nil {
 		log.ErrorRequest("Server shutdown error", err)
 	}
 }
 
 func registerRoutes(
-	e *echo.Echo,
+	r *gin.Engine,
 	ph *handler.ProductHandler,
 	wh *handler.WarehouseHandler,
 	smh *handler.StockMovementHandler,
@@ -105,17 +112,18 @@ func registerRoutes(
 	hh *handler.HealthHandler,
 ) {
 	// Swagger UI
-	e.GET("/swagger", func(c echo.Context) error {
-		return c.HTML(http.StatusOK, swaggerHTML)
+	r.GET("/swagger", func(c *gin.Context) {
+		c.Header("Content-Type", "text/html; charset=utf-8")
+		c.String(http.StatusOK, swaggerHTML)
 	})
 
 	// Serve OpenAPI spec
-	e.GET("/api/openapi.yaml", func(c echo.Context) error {
-		return c.File("api/openapi.yaml")
+	r.GET("/api/openapi.yaml", func(c *gin.Context) {
+		c.File("api/openapi.yaml")
 	})
 
 	// API v1
-	v1 := e.Group("/api/v1")
+	v1 := r.Group("/api/v1")
 
 	// Health checks
 	v1.GET("/health", hh.Health)
@@ -146,17 +154,14 @@ func registerRoutes(
 	products.GET("/:id", ph.GetProduct)
 	products.PUT("/:id", ph.UpdateProduct)
 	products.DELETE("/:id", ph.DeleteProduct)
-	products.GET("/:product_id/movements", smh.GetStockMovementsByProduct)
-
-	// Warehouse Products
-	warehouseProducts := v1.Group("/warehouses/:warehouse_id/products")
-	warehouseProducts.GET("", ph.GetProductsByWarehouse)
 
 	// Stock Movements
 	movements := v1.Group("/stock-movements")
 	movements.POST("", smh.CreateStockMovement)
 	movements.GET("", smh.GetAllStockMovements)
 	movements.GET("/:id", smh.GetStockMovement)
+	// Use /stock-movements/product/:product_id instead of /products/:product_id/movements
+	movements.GET("/product/:product_id", smh.GetStockMovementsByProduct)
 }
 
 func initDB(cfg *config.Config) (*gorm.DB, error) {

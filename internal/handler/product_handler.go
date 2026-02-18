@@ -1,12 +1,11 @@
 package handler
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
 
+	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"github.com/labstack/echo/v4"
 	"github.com/rashik-mahmud/argho/internal/domain"
 	"github.com/rashik-mahmud/argho/internal/usecase"
 	apperrors "github.com/rashik-mahmud/argho/pkg/errors"
@@ -38,32 +37,35 @@ func NewProductHandler(uc *usecase.ProductUsecase, v *validator.Validate) *Produ
 // @Failure 400 {object} apperrors.ErrorResponse
 // @Failure 409 {object} apperrors.ErrorResponse
 // @Router /api/v1/products [post]
-func (h *ProductHandler) CreateProduct(c echo.Context) error {
+func (h *ProductHandler) CreateProduct(c *gin.Context) {
 	var req domain.CreateProductRequest
-	if err := json.NewDecoder(c.Request().Body).Decode(&req); err != nil {
-		return c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
+	if err := c.BindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
 			Code:    apperrors.ErrCodeInvalidInput,
 			Message: "Invalid request body",
 			Details: err.Error(),
 		})
+		return
 	}
 
 	// Validate request
 	if err := h.validator.Struct(req); err != nil {
-		return c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
+		c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
 			Code:    apperrors.ErrCodeValidation,
 			Message: "Validation failed",
 			Details: err.Error(),
 		})
+		return
 	}
 
-	product, err := h.usecase.CreateProduct(c.Request().Context(), req)
+	product, err := h.usecase.CreateProduct(c.Request.Context(), req)
 	if err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
-	return c.JSON(http.StatusCreated, product)
+	c.JSON(http.StatusCreated, product)
 }
 
 // GetProduct retrieves a product by ID
@@ -75,16 +77,17 @@ func (h *ProductHandler) CreateProduct(c echo.Context) error {
 // @Success 200 {object} domain.ProductResponse
 // @Failure 404 {object} apperrors.ErrorResponse
 // @Router /api/v1/products/{id} [get]
-func (h *ProductHandler) GetProduct(c echo.Context) error {
+func (h *ProductHandler) GetProduct(c *gin.Context) {
 	productID := c.Param("id")
 
-	product, err := h.usecase.GetProduct(c.Request().Context(), productID)
+	product, err := h.usecase.GetProduct(c.Request.Context(), productID)
 	if err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
-	return c.JSON(http.StatusOK, product)
+	c.JSON(http.StatusOK, product)
 }
 
 // GetAllProducts retrieves all products
@@ -96,31 +99,32 @@ func (h *ProductHandler) GetProduct(c echo.Context) error {
 // @Param page_size query int false "Page size" default(10)
 // @Success 200 {object} map[string]interface{}
 // @Router /api/v1/products [get]
-func (h *ProductHandler) GetAllProducts(c echo.Context) error {
+func (h *ProductHandler) GetAllProducts(c *gin.Context) {
 	page := 1
 	pageSize := 10
 
-	if p := c.QueryParam("page"); p != "" {
+	if p := c.Query("page"); p != "" {
 		if parsed, err := strconv.Atoi(p); err == nil && parsed > 0 {
 			page = parsed
 		}
 	}
 
-	if ps := c.QueryParam("page_size"); ps != "" {
+	if ps := c.Query("page_size"); ps != "" {
 		if parsed, err := strconv.Atoi(ps); err == nil && parsed > 0 {
 			pageSize = parsed
 		}
 	}
 
 	offset := (page - 1) * pageSize
-	products, total, err := h.usecase.GetAllProducts(c.Request().Context(), pageSize, offset)
+	products, total, err := h.usecase.GetAllProducts(c.Request.Context(), pageSize, offset)
 	if err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
 	pag := pagination.NewPagination(page, pageSize, total)
-	return c.JSON(http.StatusOK, map[string]interface{}{
+	c.JSON(http.StatusOK, map[string]interface{}{
 		"data":       products,
 		"pagination": pag,
 	})
@@ -137,25 +141,27 @@ func (h *ProductHandler) GetAllProducts(c echo.Context) error {
 // @Success 200 {object} domain.ProductResponse
 // @Failure 404 {object} apperrors.ErrorResponse
 // @Router /api/v1/products/{id} [put]
-func (h *ProductHandler) UpdateProduct(c echo.Context) error {
+func (h *ProductHandler) UpdateProduct(c *gin.Context) {
 	productID := c.Param("id")
 
 	var req domain.UpdateProductRequest
-	if err := json.NewDecoder(c.Request().Body).Decode(&req); err != nil {
-		return c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
+	if err := c.BindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
 			Code:    apperrors.ErrCodeInvalidInput,
 			Message: "Invalid request body",
 			Details: err.Error(),
 		})
+		return
 	}
 
-	product, err := h.usecase.UpdateProduct(c.Request().Context(), productID, req)
+	product, err := h.usecase.UpdateProduct(c.Request.Context(), productID, req)
 	if err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
-	return c.JSON(http.StatusOK, product)
+	c.JSON(http.StatusOK, product)
 }
 
 // DeleteProduct deletes a product
@@ -166,15 +172,16 @@ func (h *ProductHandler) UpdateProduct(c echo.Context) error {
 // @Success 204
 // @Failure 404 {object} apperrors.ErrorResponse
 // @Router /api/v1/products/{id} [delete]
-func (h *ProductHandler) DeleteProduct(c echo.Context) error {
+func (h *ProductHandler) DeleteProduct(c *gin.Context) {
 	productID := c.Param("id")
 
-	if err := h.usecase.DeleteProduct(c.Request().Context(), productID); err != nil {
+	if err := h.usecase.DeleteProduct(c.Request.Context(), productID); err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
-	return c.NoContent(http.StatusNoContent)
+	c.Status(http.StatusNoContent)
 }
 
 // GetProductsByWarehouse retrieves products by warehouse
@@ -187,33 +194,34 @@ func (h *ProductHandler) DeleteProduct(c echo.Context) error {
 // @Param page_size query int false "Page size" default(10)
 // @Success 200 {object} map[string]interface{}
 // @Router /api/v1/warehouses/{warehouse_id}/products [get]
-func (h *ProductHandler) GetProductsByWarehouse(c echo.Context) error {
+func (h *ProductHandler) GetProductsByWarehouse(c *gin.Context) {
 	warehouseID := c.Param("warehouse_id")
 
 	page := 1
 	pageSize := 10
 
-	if p := c.QueryParam("page"); p != "" {
+	if p := c.Query("page"); p != "" {
 		if parsed, err := strconv.Atoi(p); err == nil && parsed > 0 {
 			page = parsed
 		}
 	}
 
-	if ps := c.QueryParam("page_size"); ps != "" {
+	if ps := c.Query("page_size"); ps != "" {
 		if parsed, err := strconv.Atoi(ps); err == nil && parsed > 0 {
 			pageSize = parsed
 		}
 	}
 
 	offset := (page - 1) * pageSize
-	products, total, err := h.usecase.GetProductsByWarehouse(c.Request().Context(), warehouseID, pageSize, offset)
+	products, total, err := h.usecase.GetProductsByWarehouse(c.Request.Context(), warehouseID, pageSize, offset)
 	if err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
 	pag := pagination.NewPagination(page, pageSize, total)
-	return c.JSON(http.StatusOK, map[string]interface{}{
+	c.JSON(http.StatusOK, map[string]interface{}{
 		"data":       products,
 		"pagination": pag,
 	})

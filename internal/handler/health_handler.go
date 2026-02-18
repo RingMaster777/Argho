@@ -3,7 +3,7 @@ package handler
 import (
 	"net/http"
 
-	"github.com/labstack/echo/v4"
+	"github.com/gin-gonic/gin"
 )
 
 // HealthHandler handles health check requests
@@ -21,8 +21,8 @@ func NewHealthHandler() *HealthHandler {
 // @Produce json
 // @Success 200 {object} map[string]string
 // @Router /api/v1/health [get]
-func (h *HealthHandler) Health(c echo.Context) error {
-	return c.JSON(http.StatusOK, map[string]string{
+func (h *HealthHandler) Health(c *gin.Context) {
+	c.JSON(http.StatusOK, map[string]string{
 		"status": "healthy",
 	})
 }
@@ -34,8 +34,8 @@ func (h *HealthHandler) Health(c echo.Context) error {
 // @Produce json
 // @Success 200 {object} map[string]string
 // @Router /api/v1/ready [get]
-func (h *HealthHandler) Ready(c echo.Context) error {
-	return c.JSON(http.StatusOK, map[string]string{
+func (h *HealthHandler) Ready(c *gin.Context) {
+	c.JSON(http.StatusOK, map[string]string{
 		"status": "ready",
 	})
 }

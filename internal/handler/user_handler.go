@@ -1,12 +1,11 @@
 package handler
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
 
+	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"github.com/labstack/echo/v4"
 	"github.com/rashik-mahmud/argho/internal/domain"
 	"github.com/rashik-mahmud/argho/internal/usecase"
 	apperrors "github.com/rashik-mahmud/argho/pkg/errors"
@@ -38,32 +37,35 @@ func NewUserHandler(uc *usecase.UserUsecase, v *validator.Validate) *UserHandler
 // @Failure 400 {object} apperrors.ErrorResponse
 // @Failure 409 {object} apperrors.ErrorResponse
 // @Router /api/v1/auth/register [post]
-func (h *UserHandler) Register(c echo.Context) error {
+func (h *UserHandler) Register(c *gin.Context) {
 	var req domain.RegisterRequest
-	if err := json.NewDecoder(c.Request().Body).Decode(&req); err != nil {
-		return c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
+	if err := c.BindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
 			Code:    apperrors.ErrCodeInvalidInput,
 			Message: "Invalid request body",
 			Details: err.Error(),
 		})
+		return
 	}
 
 	// Validate request
 	if err := h.validator.Struct(req); err != nil {
-		return c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
+		c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
 			Code:    apperrors.ErrCodeValidation,
 			Message: "Validation failed",
 			Details: err.Error(),
 		})
+		return
 	}
 
-	user, err := h.usecase.Register(c.Request().Context(), req)
+	user, err := h.usecase.Register(c.Request.Context(), req)
 	if err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
-	return c.JSON(http.StatusCreated, user)
+	c.JSON(http.StatusCreated, user)
 }
 
 // Login authenticates a user and returns a JWT token
@@ -77,32 +79,35 @@ func (h *UserHandler) Register(c echo.Context) error {
 // @Failure 400 {object} apperrors.ErrorResponse
 // @Failure 401 {object} apperrors.ErrorResponse
 // @Router /api/v1/auth/login [post]
-func (h *UserHandler) Login(c echo.Context) error {
+func (h *UserHandler) Login(c *gin.Context) {
 	var req domain.LoginRequest
-	if err := json.NewDecoder(c.Request().Body).Decode(&req); err != nil {
-		return c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
+	if err := c.BindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
 			Code:    apperrors.ErrCodeInvalidInput,
 			Message: "Invalid request body",
 			Details: err.Error(),
 		})
+		return
 	}
 
 	// Validate request
 	if err := h.validator.Struct(req); err != nil {
-		return c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
+		c.JSON(http.StatusBadRequest, apperrors.ErrorResponse{
 			Code:    apperrors.ErrCodeValidation,
 			Message: "Validation failed",
 			Details: err.Error(),
 		})
+		return
 	}
 
-	response, err := h.usecase.Login(c.Request().Context(), req)
+	response, err := h.usecase.Login(c.Request.Context(), req)
 	if err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
-	return c.JSON(http.StatusOK, response)
+	c.JSON(http.StatusOK, response)
 }
 
 // GetUser retrieves a user by ID
@@ -114,16 +119,17 @@ func (h *UserHandler) Login(c echo.Context) error {
 // @Success 200 {object} domain.UserResponse
 // @Failure 404 {object} apperrors.ErrorResponse
 // @Router /api/v1/users/{id} [get]
-func (h *UserHandler) GetUser(c echo.Context) error {
+func (h *UserHandler) GetUser(c *gin.Context) {
 	userID := c.Param("id")
 
-	user, err := h.usecase.GetUser(c.Request().Context(), userID)
+	user, err := h.usecase.GetUser(c.Request.Context(), userID)
 	if err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
-	return c.JSON(http.StatusOK, user)
+	c.JSON(http.StatusOK, user)
 }
 
 // GetAllUsers retrieves all users
@@ -135,31 +141,32 @@ func (h *UserHandler) GetUser(c echo.Context) error {
 // @Param page_size query int false "Page size" default(10)
 // @Success 200 {object} map[string]interface{}
 // @Router /api/v1/users [get]
-func (h *UserHandler) GetAllUsers(c echo.Context) error {
+func (h *UserHandler) GetAllUsers(c *gin.Context) {
 	page := 1
 	pageSize := 10
 
-	if p := c.QueryParam("page"); p != "" {
+	if p := c.Query("page"); p != "" {
 		if parsed, err := strconv.Atoi(p); err == nil && parsed > 0 {
 			page = parsed
 		}
 	}
 
-	if ps := c.QueryParam("page_size"); ps != "" {
+	if ps := c.Query("page_size"); ps != "" {
 		if parsed, err := strconv.Atoi(ps); err == nil && parsed > 0 {
 			pageSize = parsed
 		}
 	}
 
 	offset := (page - 1) * pageSize
-	users, total, err := h.usecase.GetAllUsers(c.Request().Context(), pageSize, offset)
+	users, total, err := h.usecase.GetAllUsers(c.Request.Context(), pageSize, offset)
 	if err != nil {
 		appErr := err.(*apperrors.AppError)
-		return c.JSON(appErr.Status, appErr.ToErrorResponse())
+		c.JSON(appErr.Status, appErr.ToErrorResponse())
+		return
 	}
 
 	pag := pagination.NewPagination(page, pageSize, total)
-	return c.JSON(http.StatusOK, map[string]interface{}{
+	c.JSON(http.StatusOK, map[string]interface{}{
 		"data":       users,
 		"pagination": pag,
 	})
