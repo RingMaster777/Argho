@@ -15,7 +15,9 @@ func CORSMiddleware() gin.HandlerFunc {
 		c.Header("Access-Control-Allow-Methods", "GET,HEAD,PUT,PATCH,POST,DELETE")
 
 		if c.Request.Method == http.MethodOptions {
-			c.Status(http.StatusNoContent)
+			// Abort (not just return) — otherwise the chain continues and
+			// AuthMiddleware rejects the preflight with 401, failing CORS.
+			c.AbortWithStatus(http.StatusNoContent)
 			return
 		}
 
